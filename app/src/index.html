@@ -1373,7 +1373,7 @@ function saveTmpl(){
     desc: document.getElementById('tm_desc').value,
     icon: document.getElementById('tm_icon').value || '📌',
     group: document.getElementById('tm_group').value,
-    remindBefore: parseInt(document.getElementById('tm_remindBefore').value) || 30,
+    remindBefore: (() => { const v = parseInt(document.getElementById('tm_remindBefore').value); return v === 0 ? 0 : (v || 30); })(),
   }
   if(editTmplId){
     // 更新已有模板（含内置）
