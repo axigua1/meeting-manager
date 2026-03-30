@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>会议工作管家</title>
+<style>
+:root {
+  --primary:#4f46e5; --primary-light:#eef2ff; --primary-dark:#3730a3;
+  --success:#10b981; --success-light:#ecfdf5;
+  --warning:#f59e0b; --warning-light:#fffbeb;
+  --danger:#ef4444;  --danger-light:#fef2f2;
+  --g50:#f9fafb; --g100:#f3f4f6; --g200:#e5e7eb; --g300:#d1d5db;
+  --g400:#9ca3af; --g500:#6b7280; --g600:#4b5563; --g700:#374151;
+  --g800:#1f2937; --g900:#111827;
+  --r:12px; --sh:0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.06);
+  --sh2:0 4px 6px rgba(0,0,0,.07),0 10px 40px rgba(0,0,0,.1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,'Microsoft YaHei',BlinkMacSystemFont,'Segoe UI',sans-serif;
+  background:#f0f2f8;color:var(--g800);height:100vh;overflow:hidden}
+
+/* ── layout ── */
+.app{display:flex;height:100vh}
+.sidebar{width:268px;flex-shrink:0;background:#1e1b4b;color:#fff;
+  display:flex;flex-direction:column;overflow:hidden}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── sidebar ── */
+.sb-head{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.logo-icon{width:34px;height:34px;border-radius:9px;
+  background:linear-gradient(135deg,#818cf8,#6366f1);
+  display:flex;align-items:center;justify-content:center;font-size:17px}
+.logo-text{font-size:15px;font-weight:700}
+.logo-sub{font-size:10px;color:rgba(255,255,255,.35);margin-left:44px}
+
+.sb-nav{padding:14px 10px 0;overflow-y:auto;flex:1}
+.nav-sec{font-size:10px;font-weight:600;letter-spacing:1px;
+  color:rgba(255,255,255,.3);text-transform:uppercase;padding:6px 10px 4px;margin-top:6px}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:7px;
+  cursor:pointer;font-size:13px;color:rgba(255,255,255,.65);
+  transition:all .15s;margin-bottom:1px;user-select:none}
+.nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav-item.active{background:rgba(99,102,241,.38);color:#fff;font-weight:600}
+.nav-item .ni{width:18px;text-align:center;font-size:14px}
+.nav-badge{margin-left:auto;background:#ef4444;color:#fff;font-size:10px;
+  font-weight:700;padding:1px 6px;border-radius:10px;min-width:18px;text-align:center}
+
+/* topic tree */
+.topic-tree{padding:0 10px 14px}
+.topic-node{margin-bottom:2px}
+.topic-row{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:7px;
+  cursor:pointer;font-size:12.5px;color:rgba(255,255,255,.6);
+  transition:all .15s;user-select:none}
+.topic-row:hover{background:rgba(255,255,255,.07);color:rgba(255,255,255,.9)}
+.topic-row.active{background:rgba(99,102,241,.3);color:#fff}
+.topic-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.topic-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topic-arrow{font-size:10px;color:rgba(255,255,255,.3);transition:transform .2s;flex-shrink:0}
+.topic-arrow.open{transform:rotate(90deg)}
+.meeting-sub{padding-left:22px;display:none}
+.meeting-sub.open{display:block}
+.meeting-sub-item{display:flex;align-items:center;gap:6px;padding:5px 10px;
+  border-radius:6px;cursor:pointer;font-size:12px;color:rgba(255,255,255,.5);
+  transition:all .15s;user-select:none}
+.meeting-sub-item:hover{color:rgba(255,255,255,.85);background:rgba(255,255,255,.05)}
+.meeting-sub-item.active{color:#fff;background:rgba(99,102,241,.25)}
+.meeting-sub-dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.3);flex-shrink:0}
+.meeting-sub-pct{margin-left:auto;font-size:10px;color:rgba(255,255,255,.3)}
+
+.sb-foot{padding:12px 16px;border-top:1px solid rgba(255,255,255,.08);
+  font-size:11px;color:rgba(255,255,255,.25);text-align:center}
+
+/* ── topbar ── */
+.topbar{height:60px;background:#fff;display:flex;align-items:center;
+  padding:0 26px;box-shadow:0 1px 0 var(--g200);flex-shrink:0;gap:14px}
+.page-title{font-size:17px;font-weight:700;color:var(--g900);flex:1}
+.topbar-actions{display:flex;gap:9px}
+
+/* ── buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 15px;
+  border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;border:none;
+  transition:all .15s;user-select:none;white-space:nowrap}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-dark);transform:translateY(-1px);
+  box-shadow:0 4px 12px rgba(79,70,229,.3)}
+.btn-secondary{background:var(--g100);color:var(--g700)}
+.btn-secondary:hover{background:var(--g200)}
+.btn-ghost{background:transparent;color:var(--g600);border:1px solid var(--g200)}
+.btn-ghost:hover{background:var(--g50)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-sm{padding:5px 11px;font-size:12px;border-radius:7px}
+.btn-xs{padding:3px 8px;font-size:11px;border-radius:5px}
+
+/* ── content ── */
+.content{flex:1;overflow-y:auto;padding:24px}
+
+/* ── stats ── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.stat-card{background:#fff;border-radius:var(--r);padding:18px 20px;
+  box-shadow:var(--sh);display:flex;align-items:flex-start;gap:14px}
+.stat-icon{width:42px;height:42px;border-radius:10px;display:flex;
+  align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
+.stat-value{font-size:26px;font-weight:700;line-height:1.1}
+.stat-label{font-size:11.5px;color:var(--g500);margin-top:2px}
+
+/* ── section ── */
+.sec-hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sec-title{font-size:15px;font-weight:700;color:var(--g800)}
+.sec-cnt{background:var(--primary-light);color:var(--primary);
+  font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px}
+.sec-action{margin-left:auto;display:flex;gap:8px}
+
+/* ── topic cards (dashboard) ── */
+.topic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:15px}
+.topic-card{background:#fff;border-radius:var(--r);box-shadow:var(--sh);
+  overflow:hidden;cursor:pointer;transition:all .2s;border:2px solid transparent}
+.topic-card:hover{box-shadow:var(--sh2);transform:translateY(-2px);border-color:var(--primary-light)}
+.tc-head{padding:18px 20px 12px;display:flex;align-items:flex-start;gap:11px}
+.tc-bar{width:4px;flex-shrink:0;border-radius:2px;align-self:stretch;min-height:38px}
+.tc-meta{flex:1;min-width:0}
+.tc-name{font-size:15px;font-weight:700;color:var(--g900);margin-bottom:3px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-sub{font-size:12px;color:var(--g500)}
+.tc-badge{font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;
+  white-space:nowrap;flex-shrink:0}
+.badge-active{background:#dcfce7;color:#16a34a}
+.badge-upcoming{background:#ede9fe;color:#7c3aed}
+.badge-done{background:var(--g100);color:var(--g500)}
+.badge-overdue{background:#fee2e2;color:#dc2626}
+
+.tc-meetings{padding:8px 20px 12px 36px;display:flex;flex-direction:column;gap:5px}
+.tc-meeting-row{display:flex;align-items:center;gap:8px;padding:6px 10px;
+  border-radius:7px;background:var(--g50);cursor:pointer;transition:all .15s}
+.tc-meeting-row:hover{background:var(--primary-light)}
+.tc-meeting-date{font-size:12px;color:var(--g600);font-weight:600;width:88px;flex-shrink:0}
+.tc-meeting-name{font-size:12.5px;color:var(--g700);flex:1}
+.tc-meeting-pct{font-size:11px;font-weight:600}
+.tc-pbar{flex:1;height:4px;background:var(--g200);border-radius:2px;overflow:hidden;margin:0 8px}
+.tc-pfill{height:100%;border-radius:2px}
+
+.tc-foot{padding:10px 20px 10px 36px;border-top:1px solid var(--g100);
+  display:flex;align-items:center;gap:8px}
+.tc-foot-info{font-size:11.5px;color:var(--g500);flex:1}
+
+/* ── topic detail (left) ── */
+.topic-detail{display:flex;gap:22px}
+.td-main{flex:1;min-width:0}
+.td-side{width:290px;flex-shrink:0}
+
+.td-header{background:#fff;border-radius:var(--r);padding:22px;
+  box-shadow:var(--sh);margin-bottom:18px}
+.td-title-row{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px}
+.td-dot{width:13px;height:13px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.td-title{font-size:21px;font-weight:800;color:var(--g900)}
+.td-meta{display:flex;flex-wrap:wrap;gap:14px;margin-top:5px}
+.td-meta-item{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--g600)}
+
+/* meeting tabs */
+.meeting-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.m-tab{padding:6px 14px;border-radius:8px;font-size:12.5px;font-weight:500;
+  cursor:pointer;border:1.5px solid var(--g200);background:#fff;
+  color:var(--g600);transition:all .15s;display:flex;align-items:center;gap:6px}
+.m-tab:hover{border-color:var(--primary);color:var(--primary)}
+.m-tab.active{background:var(--primary);border-color:var(--primary);color:#fff}
+.m-tab-pct{font-size:10px;opacity:.8}
+.m-tab-add{border-style:dashed;color:var(--g400)}
+.m-tab-add:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-light)}
+
+/* meeting panel */
+.m-panel{background:#fff;border-radius:var(--r);box-shadow:var(--sh);
+  margin-bottom:16px;overflow:hidden}
+.m-panel-head{padding:16px 20px;border-bottom:1px solid var(--g100);
+  display:flex;align-items:center;gap:14px}
+.m-panel-date{font-size:16px;font-weight:700;color:var(--g900)}
+.m-panel-info{flex:1;font-size:12.5px;color:var(--g500)}
+.m-prog-bar{flex:1;height:7px;background:var(--g100);border-radius:4px;overflow:hidden;max-width:200px}
+.m-prog-fill{height:100%;border-radius:4px;transition:width .4s}
+.m-prog-txt{font-size:12px;font-weight:600;color:var(--g700);white-space:nowrap}
+
+/* task groups */
+.task-group{margin:0 20px 14px}
+.tg-title{font-size:12px;font-weight:600;color:var(--g500);
+  text-transform:uppercase;letter-spacing:.5px;
+  padding:8px 0 6px;border-bottom:1px solid var(--g100);margin-bottom:4px;
+  display:flex;align-items:center;gap:7px}
+.task-item{display:flex;align-items:flex-start;gap:10px;padding:8px 0;
+  border-bottom:1px solid var(--g50);cursor:default}
+.task-item:last-child{border-bottom:none}
+.task-cb{width:17px;height:17px;border-radius:5px;border:2px solid var(--g300);
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  transition:all .15s;cursor:pointer;margin-top:1px}
+.task-cb.chk{background:var(--success);border-color:var(--success)}
+.task-cb.chk::after{content:'✓';color:#fff;font-size:10px;font-weight:700}
+.task-body{flex:1;min-width:0}
+.task-name{font-size:13.5px;color:var(--g800);line-height:1.35}
+.task-name.done{color:var(--g400);text-decoration:line-through}
+.task-desc{font-size:11.5px;color:var(--g400);margin-top:1px}
+.task-right{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.dl-badge{font-size:11px;padding:2px 8px;border-radius:5px;
+  display:flex;align-items:center;gap:3px;cursor:pointer;user-select:none}
+.dl-overdue{background:var(--danger-light);color:var(--danger)}
+.dl-soon{background:var(--warning-light);color:var(--warning)}
+.dl-normal{background:var(--g100);color:var(--g500)}
+.dl-done{background:var(--success-light);color:var(--success)}
+.dl-empty{background:transparent;color:var(--g300);border:1px dashed var(--g300)}
+.dl-empty:hover{border-color:var(--primary);color:var(--primary)}
+.task-del{display:none;background:none;border:none;cursor:pointer;
+  color:var(--g400);font-size:14px;padding:2px}
+.task-item:hover .task-del{display:block}
+.task-item:hover .task-del:hover{color:var(--danger)}
+
+.quick-add{display:flex;align-items:center;gap:8px;
+  padding:8px 20px 14px;border-top:1px dashed var(--g200);margin-top:4px}
+.qa-input{flex:1;border:none;outline:none;font-size:13px;
+  color:var(--g700);background:transparent;font-family:inherit}
+.qa-input::placeholder{color:var(--g300)}
+
+/* notes */
+.notes-box{background:#fff;border-radius:var(--r);box-shadow:var(--sh);
+  padding:18px 20px;margin-bottom:16px}
+.notes-title{font-size:13px;font-weight:700;color:var(--g700);margin-bottom:10px}
+.notes-ta{width:100%;border:1.5px solid var(--g200);border-radius:8px;
+  padding:10px 12px;font-size:13px;font-family:inherit;color:var(--g700);
+  resize:vertical;min-height:90px;outline:none;transition:border-color .15s}
+.notes-ta:focus{border-color:var(--primary)}
+
+/* side panels */
+.side-panel{background:#fff;border-radius:var(--r);box-shadow:var(--sh);
+  padding:18px;margin-bottom:14px}
+.sp-title{font-size:13px;font-weight:700;color:var(--g800);margin-bottom:14px;
+  display:flex;align-items:center;gap:7px}
+.info-row{display:flex;align-items:flex-start;gap:8px;
+  padding:7px 0;border-bottom:1px solid var(--g100)}
+.info-row:last-child{border-bottom:none}
+.ir-label{font-size:11.5px;color:var(--g500);width:60px;flex-shrink:0;padding-top:3px}
+.ir-val{flex:1;font-size:12.5px;color:var(--g800);word-break:break-all}
+.ir-input{width:100%;border:1px solid var(--g200);border-radius:6px;
+  padding:4px 8px;font-size:12px;font-family:inherit;color:var(--g700);outline:none}
+.ir-input:focus{border-color:var(--primary)}
+
+.reminder-item{display:flex;align-items:flex-start;gap:8px;
+  padding:8px 0;border-bottom:1px solid var(--g100);cursor:pointer}
+.reminder-item:last-child{border-bottom:none}
+.ri-content{flex:1}
+.ri-title{font-size:12.5px;color:var(--g800)}
+.ri-sub{font-size:11px;color:var(--g400);margin-top:1px}
+.ri-badge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px;flex-shrink:0}
+
+/* ── modal ── */
+.modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.48);
+  display:none;align-items:center;justify-content:center;z-index:999}
+.modal-ov.show{display:flex}
+.modal{background:#fff;border-radius:15px;
+  box-shadow:0 20px 60px rgba(0,0,0,.22);
+  width:520px;max-height:82vh;overflow:hidden;
+  display:flex;flex-direction:column;animation:mIn .2s ease}
+.modal-sm{width:400px}
+@keyframes mIn{from{opacity:0;transform:scale(.95) translateY(-8px)}to{opacity:1;transform:none}}
+.modal-hd{padding:22px 22px 18px;border-bottom:1px solid var(--g100);
+  display:flex;align-items:center;gap:10px}
+.modal-title{font-size:17px;font-weight:700;flex:1}
+.modal-x{background:none;border:none;cursor:pointer;font-size:19px;
+  color:var(--g400);padding:4px;border-radius:6px}
+.modal-x:hover{color:var(--g700);background:var(--g100)}
+.modal-body{padding:22px;overflow-y:auto}
+.modal-ft{padding:14px 22px;border-top:1px solid var(--g100);
+  display:flex;justify-content:flex-end;gap:9px}
+
+/* form */
+.fg{margin-bottom:16px}
+.fl{font-size:12.5px;font-weight:600;color:var(--g700);margin-bottom:5px;display:block}
+.fi,.fs,.fta{width:100%;border:1.5px solid var(--g200);border-radius:8px;
+  padding:8px 11px;font-size:13.5px;font-family:inherit;color:var(--g800);
+  outline:none;transition:border-color .15s,box-shadow .15s;background:#fff}
+.fi:focus,.fs:focus,.fta:focus{border-color:var(--primary);
+  box-shadow:0 0 0 3px rgba(79,70,229,.1)}
+.fta{resize:vertical;min-height:72px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fhint{font-size:11px;color:var(--g400);margin-top:4px}
+
+.color-picker{display:flex;gap:8px;flex-wrap:wrap}
+.color-opt{width:26px;height:26px;border-radius:50%;cursor:pointer;
+  border:3px solid transparent;transition:all .15s}
+.color-opt:hover,.color-opt.sel{border-color:var(--g800);transform:scale(1.15)}
+
+/* template checklist */
+.tmpl-list{display:flex;flex-direction:column;gap:5px;max-height:240px;overflow-y:auto}
+.tmpl-item{display:flex;align-items:center;gap:9px;padding:7px 11px;
+  border-radius:7px;background:var(--g50);cursor:pointer;user-select:none}
+.tmpl-item:hover{background:var(--primary-light)}
+.tmpl-item input{width:14px;height:14px;cursor:pointer;accent-color:var(--primary)}
+.tmpl-icon{font-size:15px;width:20px;text-align:center}
+.tmpl-name{font-size:13px;color:var(--g700);flex:1}
+.tmpl-grp{font-size:11px;color:var(--g400)}
+
+/* template manage */
+.tmpl-card{background:#fff;border-radius:var(--r);box-shadow:var(--sh);
+  padding:14px 18px;display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.tmpl-card-icon{font-size:22px}
+.tmpl-card-info{flex:1}
+.tmpl-card-name{font-size:13.5px;font-weight:600;color:var(--g800)}
+.tmpl-card-desc{font-size:11.5px;color:var(--g500);margin-top:1px}
+
+/* reminders page */
+.reminder-card{background:#fff;border-radius:var(--r);box-shadow:var(--sh);
+  padding:14px 18px;display:flex;align-items:center;gap:12px;margin-bottom:10px;cursor:pointer}
+.reminder-card:hover{box-shadow:var(--sh2)}
+.rc-icon{width:42px;height:42px;border-radius:10px;display:flex;
+  align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.rc-content{flex:1}
+.rc-title{font-size:13.5px;font-weight:600;color:var(--g800)}
+.rc-sub{font-size:12px;color:var(--g500);margin-top:2px}
+.rc-time{font-size:11.5px;color:var(--g400);margin-top:2px}
+.rc-badge{font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;flex-shrink:0}
+
+/* empty */
+.empty{text-align:center;padding:56px 20px;color:var(--g400)}
+.empty-icon{font-size:52px;margin-bottom:14px}
+.empty-title{font-size:15px;font-weight:600;color:var(--g600);margin-bottom:7px}
+.empty-desc{font-size:12.5px;margin-bottom:18px}
+
+/* toast */
+.toast-box{position:fixed;top:16px;right:16px;z-index:9999;
+  display:flex;flex-direction:column;gap:9px}
+.toast{background:#fff;border-radius:11px;box-shadow:0 4px 20px rgba(0,0,0,.14);
+  padding:12px 16px;display:flex;align-items:flex-start;gap:10px;
+  min-width:300px;max-width:380px;border-left:4px solid var(--primary);
+  animation:tIn .3s ease}
+@keyframes tIn{from{opacity:0;transform:translateX(100%)}to{opacity:1;transform:none}}
+.toast.warn{border-color:var(--warning)}
+.toast.err{border-color:var(--danger)}
+.toast.ok{border-color:var(--success)}
+.toast-icon{font-size:18px;flex-shrink:0}
+.toast-body{flex:1}
+.toast-title{font-size:13px;font-weight:600;color:var(--g900)}
+.toast-msg{font-size:11.5px;color:var(--g500);margin-top:1px}
+.toast-close{background:none;border:none;cursor:pointer;color:var(--g400);font-size:15px}
+
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--g200);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--g300)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ═══════════ SIDEBAR ═══════════ -->
+<nav class="sidebar">
+  <div class="sb-head">
+    <div class="logo">
+      <div class="logo-icon">📋</div>
+      <span class="logo-text">会议工作管家</span>
+    </div>
+    <div class="logo-sub">Meeting Manager</div>
+  </div>
+
+  <div class="sb-nav">
+    <div class="nav-sec">主菜单</div>
+    <div class="nav-item active" data-view="dashboard" onclick="nav('dashboard')">
+      <span class="ni">🏠</span>工作台
+    </div>
+    <div class="nav-item" data-view="reminders" onclick="nav('reminders')">
+      <span class="ni">🔔</span>待办提醒
+      <span class="nav-badge" id="remBadge" style="display:none">0</span>
+    </div>
+    <div class="nav-item" data-view="templates" onclick="nav('templates')">
+      <span class="ni">📝</span>任务模板
+    </div>
+
+    <div class="nav-sec" style="margin-top:14px">我的主题</div>
+    <div class="topic-tree" id="topicTree"></div>
+  </div>
+
+  <div class="sb-foot">数据保存在本地 · 后台常驻</div>
+</nav>
+
+<!-- ═══════════ MAIN ═══════════ -->
+<div class="main">
+    <div class="topbar">
+    <div class="page-title" id="pageTitle">工作台</div>
+    <div class="topbar-actions" id="topActions">
+      <button class="btn btn-primary btn-sm" onclick="openTopicModal()">➕ 新建主题</button>
+    </div>
+  </div>
+
+  <div class="content" id="content"></div>
+</div>
+</div>
+
+<!-- ═══════════ TOAST ═══════════ -->
+<div class="toast-box" id="toastBox"></div>
+
+<!-- ═══════════ MODALS ═══════════ -->
+
+<!-- New Topic -->
+<div class="modal-ov" id="topicModal">
+  <div class="modal">
+    <div class="modal-hd">
+      <span style="font-size:20px">📅</span>
+      <div class="modal-title">新建主题</div>
+      <button class="modal-x" onclick="closeModal('topicModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fg">
+        <label class="fl">主题名称 *</label>
+        <input class="fi" id="tp_name" placeholder="例：2024全国医学年会">
+      </div>
+      <div class="fg">
+        <label class="fl">主题说明</label>
+        <input class="fi" id="tp_desc" placeholder="简要说明（可选）">
+      </div>
+      <div class="fg">
+        <label class="fl">负责人</label>
+        <input class="fi" id="tp_owner" placeholder="你的姓名">
+      </div>
+      <div class="fg">
+        <label class="fl">标签颜色</label>
+        <div class="color-picker" id="tp_colors">
+          <div class="color-opt sel" data-c="#4f46e5" style="background:#4f46e5" onclick="pickColor('tp',this)"></div>
+          <div class="color-opt" data-c="#10b981" style="background:#10b981" onclick="pickColor('tp',this)"></div>
+          <div class="color-opt" data-c="#f59e0b" style="background:#f59e0b" onclick="pickColor('tp',this)"></div>
+          <div class="color-opt" data-c="#ef4444" style="background:#ef4444" onclick="pickColor('tp',this)"></div>
+          <div class="color-opt" data-c="#8b5cf6" style="background:#8b5cf6" onclick="pickColor('tp',this)"></div>
+          <div class="color-opt" data-c="#06b6d4" style="background:#06b6d4" onclick="pickColor('tp',this)"></div>
+          <div class="color-opt" data-c="#ec4899" style="background:#ec4899" onclick="pickColor('tp',this)"></div>
+          <div class="color-opt" data-c="#64748b" style="background:#64748b" onclick="pickColor('tp',this)"></div>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="fl">选择任务模板（新建会议时默认包含）</label>
+        <div class="tmpl-list" id="tp_tmplList"></div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('topicModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="saveTopic()">创建主题</button>
+    </div>
+  </div>
+</div>
+
+<!-- New Meeting under topic -->
+<div class="modal-ov" id="meetingModal">
+  <div class="modal modal-sm">
+    <div class="modal-hd">
+      <span style="font-size:20px">🗓</span>
+      <div class="modal-title">添加场次</div>
+      <button class="modal-x" onclick="closeModal('meetingModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fg">
+        <label class="fl">场次名称（可选）</label>
+        <input class="fi" id="mt_name" placeholder="例：第一场 / 开幕式（留空则用日期）">
+      </div>
+      <div class="frow">
+        <div class="fg">
+          <label class="fl">会议日期 *</label>
+          <input class="fi" id="mt_date" type="date">
+        </div>
+        <div class="fg">
+          <label class="fl">会议时间</label>
+          <input class="fi" id="mt_time" type="time" value="09:00">
+        </div>
+      </div>
+      <div class="fg">
+        <label class="fl">地点</label>
+        <input class="fi" id="mt_loc" placeholder="线上 / 会议室A">
+      </div>
+      <div class="fg">
+        <label class="fl">会议链接</label>
+        <input class="fi" id="mt_link" placeholder="粘贴会议链接（可选）">
+      </div>
+      <div class="fg">
+        <label class="fl">备注</label>
+        <textarea class="fta" id="mt_note" placeholder="备注信息..."></textarea>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('meetingModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="saveMeeting()">添加场次</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add task -->
+<div class="modal-ov" id="taskModal">
+  <div class="modal modal-sm">
+    <div class="modal-hd">
+      <span style="font-size:20px">➕</span>
+      <div class="modal-title">添加任务</div>
+      <button class="modal-x" onclick="closeModal('taskModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fg"><label class="fl">任务名称 *</label><input class="fi" id="tk_name" placeholder="任务名称"></div>
+      <div class="fg"><label class="fl">说明</label><input class="fi" id="tk_desc" placeholder="简要说明（可选）"></div>
+      <div class="frow">
+        <div class="fg"><label class="fl">截止日期</label><input class="fi" id="tk_ddate" type="date"></div>
+        <div class="fg"><label class="fl">截止时间</label><input class="fi" id="tk_dtime" type="time" value="18:00"></div>
+      </div>
+      <div class="fg">
+        <label class="fl">提前提醒</label>
+        <select class="fs" id="tk_remind">
+          <option value="5">5 分钟前</option>
+          <option value="10">10 分钟前</option>
+          <option value="15">15 分钟前</option>
+          <option value="30" selected>30 分钟前</option>
+          <option value="60">1 小时前</option>
+          <option value="120">2 小时前</option>
+          <option value="1440">1 天前</option>
+          <option value="0">不提醒</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label class="fl">分组</label>
+        <select class="fs" id="tk_group">
+          <option>会前准备</option><option>会议执行</option><option>会后跟进</option><option>其他</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('taskModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="saveTask()">添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- Deadline -->
+<div class="modal-ov" id="dlModal">
+  <div class="modal modal-sm" style="width:370px">
+    <div class="modal-hd">
+      <span style="font-size:20px">⏰</span>
+      <div class="modal-title">截止时间</div>
+      <button class="modal-x" onclick="closeModal('dlModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fg" style="margin-bottom:8px">
+        <span style="font-size:13px;color:var(--g600)">任务：</span>
+        <strong id="dl_taskName" style="font-size:13px;color:var(--primary)"></strong>
+      </div>
+      <div class="frow">
+        <div class="fg"><label class="fl">日期</label><input class="fi" id="dl_date" type="date"></div>
+        <div class="fg"><label class="fl">时间</label><input class="fi" id="dl_time" type="time" value="18:00"></div>
+      </div>
+      <div class="fg">
+        <label class="fl">提前提醒</label>
+        <select class="fs" id="dl_remind">
+          <option value="5">5 分钟前</option>
+          <option value="10">10 分钟前</option>
+          <option value="15">15 分钟前</option>
+          <option value="30" selected>30 分钟前</option>
+          <option value="60">1 小时前</option>
+          <option value="120">2 小时前</option>
+          <option value="1440">1 天前</option>
+          <option value="0">不提醒</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-ghost btn-sm" onclick="clearDl()">清除</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('dlModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="saveDl()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit/Add template -->
+<div class="modal-ov" id="tmplModal">
+  <div class="modal modal-sm">
+    <div class="modal-hd">
+      <span style="font-size:20px">📝</span>
+      <div class="modal-title" id="tmplModalTitle">添加任务类型</div>
+      <button class="modal-x" onclick="closeModal('tmplModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fg"><label class="fl">任务名称 *</label><input class="fi" id="tm_name" placeholder="例：准备PPT"></div>
+      <div class="fg"><label class="fl">说明</label><input class="fi" id="tm_desc" placeholder="简要说明（可选）"></div>
+      <div class="frow">
+        <div class="fg"><label class="fl">图标</label><input class="fi" id="tm_icon" placeholder="📊" maxlength="4" style="width:70px"></div>
+        <div class="fg">
+          <label class="fl">分组</label>
+          <select class="fs" id="tm_group">
+            <option>会前准备</option><option>会议执行</option><option>会后跟进</option><option>其他</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="fl">提前提醒</label>
+        <select class="fs" id="tm_remindBefore">
+          <option value="5">5 分钟前</option>
+          <option value="10">10 分钟前</option>
+          <option value="15">15 分钟前</option>
+          <option value="30">30 分钟前</option>
+          <option value="60">1 小时前</option>
+          <option value="120">2 小时前</option>
+          <option value="1440">1 天前</option>
+          <option value="0">不提醒</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('tmplModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="saveTmpl()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════ DEFAULTS ═══════════════
+const DEFAULT_TEMPLATES = [
+  {id:'t1',name:'制作串场PPT/脚本',desc:'准备主持人串场词及演示文稿',icon:'🎤',group:'会前准备',builtin:true,remindBefore:30},
+  {id:'t2',name:'设计会议海报',desc:'制作活动宣传海报/邀请函',icon:'🎨',group:'会前准备',builtin:true,remindBefore:60},
+  {id:'t3',name:'新建会议/平台设置',desc:'在会议平台创建会议室、配置参数',icon:'💻',group:'会前准备',builtin:true,remindBefore:30},
+  {id:'t4',name:'发送会议链接',desc:'向参会人员发送会议入口链接',icon:'🔗',group:'会前准备',builtin:true,remindBefore:30},
+  {id:'t5',name:'收集劳务信息',desc:'收集嘉宾/演讲者劳务费账号信息',icon:'💰',group:'会前准备',builtin:true,remindBefore:60},
+  {id:'t6',name:'发送参会通知',desc:'向相关人员发送正式会议通知',icon:'📧',group:'会前准备',builtin:true,remindBefore:30},
+  {id:'t7',name:'确认嘉宾出席',desc:'再次确认嘉宾出席意愿与行程',icon:'✅',group:'会前准备',builtin:true,remindBefore:1440},
+  {id:'t8',name:'会议现场布置',desc:'会场签到台、展架、设备等布置',icon:'🏛️',group:'会议执行',builtin:true,remindBefore:60},
+  {id:'t9',name:'会议记录/速记',desc:'记录会议要点、决议事项',icon:'📝',group:'会议执行',builtin:true,remindBefore:30},
+  {id:'t10',name:'整理会议纪要',desc:'会后整理并发送会议纪要',icon:'📋',group:'会后跟进',builtin:true,remindBefore:60},
+  {id:'t11',name:'发放劳务费',desc:'处理并发放嘉宾劳务报酬',icon:'💳',group:'会后跟进',builtin:true,remindBefore:1440},
+  {id:'t12',name:'收集满意度反馈',desc:'发送问卷收集参会者反馈',icon:'📊',group:'会后跟进',builtin:true,remindBefore:1440},
+]
+
+// ═══════════════ STATE ═══════════════
+let S = { topics:[], templates:[...DEFAULT_TEMPLATES] }
+let selectedColor = '#4f46e5'
+let currentTopicId = null
+let currentMeetingId = null
+let addTaskContext = null   // {topicId, meetingId}
+let dlContext = null        // {topicId, meetingId, taskId}
+let addMeetingTopicId = null
+
+// ═══════════════ PERSIST ═══════════════
+async function load() {
+  if (window.electronAPI) {
+    const d = await window.electronAPI.readData()
+    S.topics = d.topics || []
+    const custom = (d.templates||[]).filter(t=>!t.builtin)
+    S.templates = [...DEFAULT_TEMPLATES, ...custom]
+  } else {
+    try {
+      const raw = localStorage.getItem('mmgr_v3')
+      if (raw) {
+        const d = JSON.parse(raw)
+        S.topics = d.topics || []
+        const custom = (d.templates||[]).filter(t=>!t.builtin)
+        S.templates = [...DEFAULT_TEMPLATES, ...custom]
+      }
+    } catch(e){}
+  }
+}
+function save() {
+  const custom = S.templates.filter(t=>!t.builtin)
+  const payload = { topics: S.topics, templates: custom }
+  if (window.electronAPI) {
+    window.electronAPI.writeData(payload)
+  } else {
+    localStorage.setItem('mmgr_v3', JSON.stringify(payload))
+  }
+}
+
+// ═══════════════ UTILS ═══════════════
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6) }
+function now(){ return new Date() }
+function getTopic(id){ return S.topics.find(t=>t.id===id) }
+function getMeeting(topic, mid){ return topic.meetings.find(m=>m.id===mid) }
+function getTask(meeting, tid){ return meeting.tasks.find(t=>t.id===tid) }
+
+function fmtDate(s){
+  if(!s) return ''
+  const d = new Date(s)
+  return `${d.getMonth()+1}月${d.getDate()}日`
+}
+function fmtDT(s){
+  if(!s) return ''
+  const d = new Date(s)
+  return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`
+}
+function p2(n){ return String(n).padStart(2,'0') }
+function fmtRemindMin(m){
+  if(m >= 1440) return Math.round(m/1440)+' 天前'
+  if(m >= 60) return Math.round(m/60)+' 小时前'
+  if(m === 0) return '不提醒'
+  return m+' 分钟前'
+}
+
+function dlStatus(task){
+  if(task.done) return 'done'
+  if(!task.deadline) return null
+  const diff = new Date(task.deadline) - now()
+  if(diff < 0) return 'overdue'
+  if(diff < 24*3600000) return 'soon'
+  return 'normal'
+}
+function fmtDl(dl){
+  const diff = new Date(dl) - now()
+  if(diff < 0){ return `逾期${Math.ceil(-diff/86400000)}天` }
+  if(diff < 86400000){
+    const h=Math.floor(diff/3600000), m=Math.floor((diff%3600000)/60000)
+    return h>0 ? `${h}小时后` : `${m}分钟后`
+  }
+  const d=new Date(dl)
+  return `${d.getMonth()+1}/${d.getDate()}`
+}
+
+function pct(meeting){
+  if(!meeting.tasks.length) return 0
+  return Math.round(meeting.tasks.filter(t=>t.done).length/meeting.tasks.length*100)
+}
+function topicPct(topic){
+  const all = topic.meetings.flatMap(m=>m.tasks)
+  if(!all.length) return 0
+  return Math.round(all.filter(t=>t.done).length/all.length*100)
+}
+function pctColor(p){ return p>=80?'#10b981':p>=40?'#4f46e5':'#f59e0b' }
+
+function groupIcon(g){
+  return {会前准备:'📋',会议执行:'🎯',会后跟进:'📤',其他:'📌'}[g]||'📌'
+}
+
+// ═══════════════ VIEW ROUTER ═══════════════
+let curView = 'dashboard'
+
+function nav(view, topicId, meetingId){
+  curView = view
+  document.querySelectorAll('.nav-item[data-view]').forEach(el=>
+    el.classList.toggle('active', el.dataset.view===view))
+  currentTopicId = topicId || null
+  currentMeetingId = meetingId || null
+
+  const titleMap = {dashboard:'工作台',reminders:'待办提醒',templates:'任务模板'}
+  document.getElementById('pageTitle').textContent =
+    view==='topic' ? (getTopic(topicId)?.name||'主题详情') :
+    view==='dashboard' ? '工作台' :
+    titleMap[view]||''
+
+  // topbar actions
+  const ta = document.getElementById('topActions')
+  if(view==='dashboard'){
+    ta.innerHTML=`<button class="btn btn-primary btn-sm" onclick="openTopicModal()">➕ 新建主题</button>`
+  } else if(view==='topic'){
+    ta.innerHTML=`<button class="btn btn-ghost btn-sm" onclick="nav('dashboard')">← 返回</button>
+      <button class="btn btn-ghost btn-sm" onclick="confirmDelTopic('${topicId}')">🗑 删除主题</button>
+      <button class="btn btn-primary btn-sm" onclick="openMeetingModal('${topicId}')">➕ 添加场次</button>`
+  } else {
+    ta.innerHTML=``
+  }
+
+  renderSideTree()
+
+  const c = document.getElementById('content')
+  if(view==='dashboard') { renderDashboard(); }
+  else if(view==='topic') { renderTopic(topicId, meetingId); }
+  else if(view==='reminders') { renderReminders(); }
+  else if(view==='templates') { renderTemplates(); }
+}
+
+// ═══════════════ SIDEBAR TREE ═══════════════
+function renderSideTree(){
+  const el = document.getElementById('topicTree')
+  if(!S.topics.length){
+    el.innerHTML=`<div style="font-size:12px;color:rgba(255,255,255,.25);padding:4px 10px">暂无主题</div>`
+    return
+  }
+  el.innerHTML = S.topics.map(tp=>{
+    const isOpen = currentTopicId===tp.id
+    const p = topicPct(tp)
+    const subItems = tp.meetings.sort((a,b)=>a.date.localeCompare(b.date)).map(m=>`
+      <div class="meeting-sub-item ${currentMeetingId===m.id?'active':''}"
+           onclick="nav('topic','${tp.id}','${m.id}')">
+        <div class="meeting-sub-dot"></div>
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+          ${m.name||fmtDate(m.date)}
+        </span>
+        <span class="meeting-sub-pct">${pct(m)}%</span>
+      </div>`).join('')
+    return `
+    <div class="topic-node">
+      <div class="topic-row ${isOpen&&!currentMeetingId?'active':''}"
+           onclick="toggleTopicNode('${tp.id}',this)">
+        <div class="topic-dot" style="background:${tp.color||'#4f46e5'}"></div>
+        <span class="topic-name">${tp.name}</span>
+        <span class="topic-arrow ${isOpen?'open':''}" id="arr_${tp.id}">▶</span>
+      </div>
+      <div class="meeting-sub ${isOpen?'open':''}" id="sub_${tp.id}">${subItems}</div>
+    </div>`
+  }).join('')
+}
+
+function toggleTopicNode(id, rowEl){
+  const sub = document.getElementById('sub_'+id)
+  const arr = document.getElementById('arr_'+id)
+  const isOpen = sub.classList.contains('open')
+  if(isOpen && currentTopicId===id){
+    // collapse
+    sub.classList.remove('open')
+    arr.classList.remove('open')
+    if(curView==='topic' && currentTopicId===id) nav('dashboard')
+  } else {
+    // expand and navigate
+    sub.classList.add('open')
+    arr.classList.add('open')
+    nav('topic', id)
+  }
+}
+
+// ═══════════════ DASHBOARD ═══════════════
+function renderDashboard(){
+  const c = document.getElementById('content')
+  const total = S.topics.length
+  const totalMeetings = S.topics.reduce((a,t)=>a+t.meetings.length,0)
+  const overdueTasks = S.topics.flatMap(t=>t.meetings.flatMap(m=>m.tasks))
+    .filter(t=>!t.done&&t.deadline&&new Date(t.deadline)<now()).length
+  const soonTasks = S.topics.flatMap(t=>t.meetings.flatMap(m=>m.tasks))
+    .filter(t=>{if(t.done||!t.deadline)return false;const d=new Date(t.deadline)-now();return d>=0&&d<24*3600000}).length
+
+  let topicCards = ''
+  if(!S.topics.length){
+    topicCards = `<div class="empty">
+      <div class="empty-icon">📋</div>
+      <div class="empty-title">还没有主题</div>
+      <div class="empty-desc">点击右上角"新建主题"开始管理你的第一个会议系列</div>
+      <button class="btn btn-primary btn-sm" onclick="openTopicModal()">➕ 新建主题</button>
+    </div>`
+  } else {
+    topicCards = `<div class="topic-grid">${S.topics.map(renderTopicCard).join('')}</div>`
+  }
+
+  c.innerHTML = `
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#ede9fe">🗂</div>
+      <div><div class="stat-value">${total}</div><div class="stat-label">全部主题</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#dcfce7">📅</div>
+      <div><div class="stat-value">${totalMeetings}</div><div class="stat-label">全部场次</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#fef9c3">⚠️</div>
+      <div><div class="stat-value">${overdueTasks}</div><div class="stat-label">逾期任务</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#fee2e2">🔔</div>
+      <div><div class="stat-value">${soonTasks}</div><div class="stat-label">今日截止</div></div>
+    </div>
+  </div>
+  <div class="sec-hd">
+    <div class="sec-title">全部主题</div>
+    <div class="sec-cnt">${total} 个</div>
+  </div>
+  ${topicCards}`
+  updateRemBadge()
+}
+
+function renderTopicCard(tp){
+  const p = topicPct(tp)
+  const color = tp.color||'#4f46e5'
+  const sorted = [...tp.meetings].sort((a,b)=>a.date.localeCompare(b.date))
+  const mRows = sorted.slice(0,4).map(m=>{
+    const mp = pct(m)
+    const pc = pctColor(mp)
+    return `<div class="tc-meeting-row" onclick="event.stopPropagation();nav('topic','${tp.id}','${m.id}')">
+      <span class="tc-meeting-date">📅 ${fmtDate(m.date)}</span>
+      <span class="tc-meeting-name">${m.name||'会议'}</span>
+      <div class="tc-pbar"><div class="tc-pfill" style="width:${mp}%;background:${pc}"></div></div>
+      <span class="tc-meeting-pct" style="color:${pc}">${mp}%</span>
+    </div>`
+  }).join('')
+  const more = sorted.length>4?`<div style="font-size:11.5px;color:var(--g400);padding:4px 0">+${sorted.length-4} 场...</div>`:''
+
+  return `<div class="topic-card" onclick="nav('topic','${tp.id}')">
+    <div class="tc-head">
+      <div class="tc-bar" style="background:${color}"></div>
+      <div class="tc-meta">
+        <div class="tc-name">${tp.name}</div>
+        <div class="tc-sub">${tp.desc||''} · ${tp.meetings.length} 场会议</div>
+      </div>
+    </div>
+    <div class="tc-meetings">${mRows}${more}
+      ${!sorted.length?'<div style="font-size:12px;color:var(--g400)">暂无场次，点击进入添加</div>':''}
+    </div>
+    <div class="tc-foot">
+      <div style="flex:1;height:6px;background:var(--g100);border-radius:3px;overflow:hidden;margin-right:10px">
+        <div style="width:${p}%;height:100%;background:${pctColor(p)};border-radius:3px"></div>
+      </div>
+      <span style="font-size:12px;font-weight:600;color:${pctColor(p)}">${p}%</span>
+      ${tp.owner?`<span style="font-size:11px;color:var(--g400);margin-left:10px">👤${tp.owner}</span>`:''}
+    </div>
+  </div>`
+}
+
+// ═══════════════ TOPIC DETAIL ═══════════════
+function renderTopic(topicId, activeMeetingId){
+  const tp = getTopic(topicId)
+  if(!tp){ nav('dashboard'); return }
+
+  const sorted = [...tp.meetings].sort((a,b)=>a.date.localeCompare(b.date))
+  // pick first meeting if none selected
+  if(!activeMeetingId && sorted.length) activeMeetingId = sorted[0].id
+  currentMeetingId = activeMeetingId
+
+  const tabs = sorted.map(m=>`
+    <div class="m-tab ${m.id===activeMeetingId?'active':''}"
+         onclick="nav('topic','${topicId}','${m.id}')">
+      ${m.name||fmtDate(m.date)}
+      <span class="m-tab-pct">${pct(m)}%</span>
+    </div>`).join('')
+  const addTab = `<div class="m-tab m-tab-add" onclick="openMeetingModal('${topicId}')">➕ 添加场次</div>`
+
+  let meetingPanel = ''
+  if(activeMeetingId){
+    const m = getMeeting(tp, activeMeetingId)
+    if(m) meetingPanel = renderMeetingPanel(tp, m)
+  } else {
+    meetingPanel = `<div class="empty"><div class="empty-icon">📅</div>
+      <div class="empty-title">还没有场次</div>
+      <div class="empty-desc">点击上方"添加场次"创建第一场会议</div></div>`
+  }
+
+  // right side
+  let rightPanel = ''
+  if(activeMeetingId){
+    const m = getMeeting(tp, activeMeetingId)
+    if(m) rightPanel = renderSidePanel(tp, m)
+  }
+
+  document.getElementById('content').innerHTML = `
+  <div class="topic-detail">
+    <div class="td-main">
+      <div class="td-header">
+        <div class="td-title-row">
+          <div class="td-dot" style="background:${tp.color||'#4f46e5'}"></div>
+          <div style="flex:1">
+            <div class="td-title">${tp.name}</div>
+            <div class="td-meta">
+              ${tp.desc?`<div class="td-meta-item">📝 ${tp.desc}</div>`:''}
+              ${tp.owner?`<div class="td-meta-item">👤 ${tp.owner}</div>`:''}
+              <div class="td-meta-item">📅 ${tp.meetings.length} 场会议</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="meeting-tabs">${tabs}${addTab}</div>
+      ${meetingPanel}
+    </div>
+    <div class="td-side">${rightPanel}</div>
+  </div>`
+}
+
+function renderMeetingPanel(tp, m){
+  const p = pct(m)
+  const pc = pctColor(p)
+  const tasksByGroup = {}
+  m.tasks.forEach(t=>{ const g=t.group||'其他'; (tasksByGroup[g]||(tasksByGroup[g]=[])).push(t) })
+  const groupOrder = ['会前准备','会议执行','会后跟进','其他']
+  const groups = [...new Set([...groupOrder,...Object.keys(tasksByGroup)])].filter(g=>tasksByGroup[g])
+
+  const groupsHtml = groups.map(g=>{
+    const tasks = tasksByGroup[g]
+    const done = tasks.filter(t=>t.done).length
+    const taskRows = tasks.map(t=>renderTaskRow(tp.id, m.id, t)).join('')
+    return `<div class="task-group">
+      <div class="tg-title">
+        <span>${groupIcon(g)}</span>${g}
+        <span style="font-weight:400;color:var(--g400)">${done}/${tasks.length}</span>
+      </div>
+      ${taskRows}
+    </div>`
+  }).join('')
+
+  return `<div class="m-panel">
+    <div class="m-panel-head">
+      <div>
+        <div class="m-panel-date">📅 ${m.name||fmtDate(m.date)} ${m.date} ${m.time||''}</div>
+        <div class="m-panel-info">${m.location?'📍'+m.location:''}</div>
+      </div>
+      <div class="m-prog-bar"><div class="m-prog-fill" style="width:${p}%;background:${pc}"></div></div>
+      <div class="m-prog-txt" style="color:${pc}">${p}%（${m.tasks.filter(t=>t.done).length}/${m.tasks.length}）</div>
+      <button class="btn btn-primary btn-sm" onclick="openTaskModal('${tp.id}','${m.id}')">➕ 任务</button>
+    </div>
+    ${groupsHtml||`<div style="padding:20px;text-align:center;color:var(--g400);font-size:13px">暂无任务，点击上方"+ 任务"添加</div>`}
+    <div class="quick-add">
+      <span style="color:var(--g300);font-size:15px">+</span>
+      <input class="qa-input" placeholder="快速添加任务，回车确认..."
+        onkeydown="if(event.key==='Enter')quickAdd(this,'${tp.id}','${m.id}')">
+    </div>
+    <div style="padding:0 20px 14px">
+      <textarea class="notes-ta" placeholder="备注..."
+        onblur="saveNotes('${tp.id}','${m.id}',this.value)">${m.notes||''}</textarea>
+    </div>
+  </div>`
+}
+
+function renderTaskRow(topicId, meetingId, t){
+  const ds = dlStatus(t)
+  let dlHtml
+  if(t.done){
+    dlHtml=`<span class="dl-badge dl-done">✓ 完成</span>`
+  } else if(!t.deadline){
+    dlHtml=`<span class="dl-badge dl-empty" onclick="openDlModal('${topicId}','${meetingId}','${t.id}')">+ 截止</span>`
+  } else {
+    const cls = 'dl-'+(ds||'normal')
+    const icon = ds==='overdue'?'⚠':ds==='soon'?'⏰':'📅'
+    dlHtml=`<span class="dl-badge ${cls}" onclick="openDlModal('${topicId}','${meetingId}','${t.id}')">${icon} ${fmtDl(t.deadline)}</span>`
+  }
+  return `<div class="task-item">
+    <div class="task-cb ${t.done?'chk':''}" onclick="toggleTask('${topicId}','${meetingId}','${t.id}')"></div>
+    <div class="task-body">
+      <div class="task-name ${t.done?'done':''}">${t.name}</div>
+      ${t.desc?`<div class="task-desc">${t.desc}</div>`:''}
+    </div>
+    <div class="task-right">
+      ${dlHtml}
+      <button class="task-del" onclick="delTask('${topicId}','${meetingId}','${t.id}')">×</button>
+    </div>
+  </div>`
+}
+
+function renderSidePanel(tp, m){
+  // pending tasks with deadlines
+  const pending = m.tasks.filter(t=>!t.done&&t.deadline)
+    .sort((a,b)=>new Date(a.deadline)-new Date(b.deadline)).slice(0,8)
+  const remHtml = pending.length ? pending.map(t=>{
+    const ds = dlStatus(t)
+    const colors={overdue:'#ef4444',soon:'#f59e0b',normal:'#10b981'}
+    const labels={overdue:'逾期',soon:'今日',normal:'进行中'}
+    return `<div class="reminder-item" onclick="openDlModal('${tp.id}','${m.id}','${t.id}')">
+      <div style="flex:1">
+        <div class="ri-title">${t.name}</div>
+        <div class="ri-sub">截止：${fmtDT(t.deadline)}</div>
+      </div>
+      <span class="ri-badge" style="background:${colors[ds]||'#eee'}20;color:${colors[ds]||'#999'}">${labels[ds]||''}</span>
+    </div>`
+  }).join('') : `<div style="font-size:12.5px;color:var(--g400);text-align:center;padding:14px 0">暂无截止任务</div>`
+
+  return `<div class="side-panel">
+    <div class="sp-title">📌 场次信息</div>
+    <div class="info-row"><div class="ir-label">场次名</div>
+      <div class="ir-val"><input class="ir-input" value="${m.name||''}" placeholder="场次名称"
+        onblur="updateMField('${tp.id}','${m.id}','name',this.value)"></div></div>
+    <div class="info-row"><div class="ir-label">日期</div>
+      <div class="ir-val"><input class="ir-input" type="date" value="${m.date||''}"
+        onblur="updateMField('${tp.id}','${m.id}','date',this.value)"></div></div>
+    <div class="info-row"><div class="ir-label">时间</div>
+      <div class="ir-val"><input class="ir-input" type="time" value="${m.time||''}"
+        onblur="updateMField('${tp.id}','${m.id}','time',this.value)"></div></div>
+    <div class="info-row"><div class="ir-label">地点</div>
+      <div class="ir-val"><input class="ir-input" value="${m.location||''}" placeholder="填写地点"
+        onblur="updateMField('${tp.id}','${m.id}','location',this.value)"></div></div>
+    <div class="info-row"><div class="ir-label">链接</div>
+      <div class="ir-val"><input class="ir-input" value="${m.link||''}" placeholder="会议链接"
+        onblur="updateMField('${tp.id}','${m.id}','link',this.value)"></div></div>
+    <div class="info-row"><div class="ir-label">操作</div>
+      <div class="ir-val">
+        <button class="btn btn-xs btn-danger" onclick="confirmDelMeeting('${tp.id}','${m.id}')">删除本场次</button>
+      </div></div>
+  </div>
+  <div class="side-panel">
+    <div class="sp-title">⏰ 待办提醒</div>
+    ${remHtml}
+  </div>`
+}
+
+// ═══════════════ TASK ACTIONS ═══════════════
+function toggleTask(topicId, meetingId, taskId){
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  const t = getTask(m, taskId)
+  t.done = !t.done
+  if(t.done) t.completedAt = new Date().toISOString()
+  save()
+  renderTopic(topicId, meetingId)
+  renderSideTree()
+  updateRemBadge()
+  if(t.done) toast('ok','✅ 完成',t.name)
+}
+
+function quickAdd(input, topicId, meetingId){
+  const name = input.value.trim()
+  if(!name) return
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  m.tasks.push({id:uid(),name,group:'会前准备',done:false,createdAt:new Date().toISOString()})
+  save()
+  input.value = ''
+  renderTopic(topicId, meetingId)
+  renderSideTree()
+}
+
+function delTask(topicId, meetingId, taskId){
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  m.tasks = m.tasks.filter(t=>t.id!==taskId)
+  save()
+  renderTopic(topicId, meetingId)
+}
+
+function saveNotes(topicId, meetingId, val){
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  m.notes = val
+  save()
+}
+
+function updateMField(topicId, meetingId, field, val){
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  m[field] = val
+  save()
+  renderSideTree()
+  if(field==='date'||field==='name') renderTopic(topicId, meetingId)
+}
+
+// ═══════════════ TOPIC MODAL ═══════════════
+function openTopicModal(){
+  document.getElementById('tp_name').value=''
+  document.getElementById('tp_desc').value=''
+  document.getElementById('tp_owner').value=''
+  selectedColor='#4f46e5'
+  document.querySelectorAll('#tp_colors .color-opt').forEach(el=>
+    el.classList.toggle('sel', el.dataset.c==='#4f46e5'))
+  // template list
+  const el = document.getElementById('tp_tmplList')
+  el.innerHTML = S.templates.map(t=>`
+    <label class="tmpl-item">
+      <input type="checkbox" value="${t.id}" checked>
+      <span class="tmpl-icon">${t.icon||'📌'}</span>
+      <span class="tmpl-name">${t.name}</span>
+      <span class="tmpl-grp">${t.group||''}</span>
+    </label>`).join('')
+  showModal('topicModal')
+}
+
+function saveTopic(){
+  const name = document.getElementById('tp_name').value.trim()
+  if(!name){ alert('请填写主题名称'); return }
+  const selIds = [...document.querySelectorAll('#tp_tmplList input:checked')].map(e=>e.value)
+  const defaultTasks = S.templates.filter(t=>selIds.includes(t.id)).map(t=>({
+    id:uid(),name:t.name,desc:t.desc||'',icon:t.icon||'📌',group:t.group||'会前准备',
+    remindBefore:t.remindBefore ?? 30, done:false,
+    createdAt:new Date().toISOString()
+  }))
+  const tp = {
+    id:uid(),
+    name,
+    desc:document.getElementById('tp_desc').value,
+    owner:document.getElementById('tp_owner').value,
+    color:selectedColor,
+    meetings:[],
+    defaultTaskTemplate: defaultTasks,  // 新增场次时自动复制这批任务
+    createdAt:new Date().toISOString()
+  }
+  S.topics.unshift(tp)
+  save()
+  closeModal('topicModal')
+  renderSideTree()
+  toast('ok','🎉 主题已创建',name)
+  nav('topic', tp.id)
+}
+
+function confirmDelTopic(id){
+  const tp = getTopic(id)
+  if(!confirm(`确认删除主题「${tp.name}」及其所有场次？`)) return
+  S.topics = S.topics.filter(t=>t.id!==id)
+  save()
+  toast('warn','主题已删除',tp.name)
+  nav('dashboard')
+}
+
+// ═══════════════ MEETING MODAL ═══════════════
+function openMeetingModal(topicId){
+  addMeetingTopicId = topicId
+  document.getElementById('mt_name').value=''
+  document.getElementById('mt_date').value=''
+  document.getElementById('mt_time').value='09:00'
+  document.getElementById('mt_loc').value=''
+  document.getElementById('mt_link').value=''
+  document.getElementById('mt_note').value=''
+  showModal('meetingModal')
+}
+
+function saveMeeting(){
+  const date = document.getElementById('mt_date').value
+  if(!date){ alert('请选择会议日期'); return }
+  const tp = getTopic(addMeetingTopicId)
+
+  // 复制主题默认任务模板（每场独立一份）
+  const tasks = (tp.defaultTaskTemplate||[]).map(t=>({
+    ...t, id:uid(), done:false, deadline:null, completedAt:null, createdAt:new Date().toISOString()
+  }))
+
+  const m = {
+    id:uid(),
+    name:document.getElementById('mt_name').value,
+    date,
+    time:document.getElementById('mt_time').value,
+    location:document.getElementById('mt_loc').value,
+    link:document.getElementById('mt_link').value,
+    notes:document.getElementById('mt_note').value,
+    tasks,
+    createdAt:new Date().toISOString()
+  }
+  tp.meetings.push(m)
+  save()
+  closeModal('meetingModal')
+  renderSideTree()
+  toast('ok','场次已添加', fmtDate(date))
+  nav('topic', addMeetingTopicId, m.id)
+}
+
+function confirmDelMeeting(topicId, meetingId){
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  if(!confirm(`确认删除场次「${m.name||fmtDate(m.date)}」？`)) return
+  tp.meetings = tp.meetings.filter(x=>x.id!==meetingId)
+  save()
+  const next = tp.meetings[0]
+  renderSideTree()
+  toast('warn','场次已删除','')
+  nav('topic', topicId, next?.id)
+}
+
+// ═══════════════ TASK MODAL ═══════════════
+function openTaskModal(topicId, meetingId){
+  addTaskContext = {topicId, meetingId}
+  document.getElementById('tk_name').value=''
+  document.getElementById('tk_desc').value=''
+  document.getElementById('tk_ddate').value=''
+  showModal('taskModal')
+}
+
+function saveTask(){
+  const name = document.getElementById('tk_name').value.trim()
+  if(!name){ alert('请填写任务名称'); return }
+  const {topicId, meetingId} = addTaskContext
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  const dd = document.getElementById('tk_ddate').value
+  const dt = document.getElementById('tk_dtime').value
+  const remindBefore = parseInt(document.getElementById('tk_remind').value)
+  m.tasks.push({
+    id:uid(), name,
+    desc:document.getElementById('tk_desc').value,
+    group:document.getElementById('tk_group').value,
+    deadline: dd ? dd+'T'+dt : null,
+    remindBefore: remindBefore || 30,
+    done:false, createdAt:new Date().toISOString()
+  })
+  save()
+  closeModal('taskModal')
+  renderTopic(topicId, meetingId)
+  renderSideTree()
+  toast('ok','任务已添加',name)
+}
+
+// ═══════════════ DEADLINE MODAL ═══════════════
+function openDlModal(topicId, meetingId, taskId){
+  dlContext = {topicId, meetingId, taskId}
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  const t = getTask(m, taskId)
+  document.getElementById('dl_taskName').textContent = t.name
+  if(t.deadline){
+    const d = new Date(t.deadline)
+    document.getElementById('dl_date').value = d.toISOString().slice(0,10)
+    document.getElementById('dl_time').value = p2(d.getHours())+':'+p2(d.getMinutes())
+  } else {
+    document.getElementById('dl_date').value = m.date||''
+    document.getElementById('dl_time').value = '18:00'
+  }
+  // 加载提前提醒设置
+  document.getElementById('dl_remind').value = String(t.remindBefore ?? 30)
+  showModal('dlModal')
+}
+
+function saveDl(){
+  const date = document.getElementById('dl_date').value
+  if(!date){ alert('请选择日期'); return }
+  const {topicId, meetingId, taskId} = dlContext
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  const t = getTask(m, taskId)
+  t.deadline = date+'T'+document.getElementById('dl_time').value
+  t.remindBefore = parseInt(document.getElementById('dl_remind').value) || 30
+  t._notified = false  // 重新设置提醒
+  t._overdueNotified = false
+  save()
+  closeModal('dlModal')
+  renderTopic(topicId, meetingId)
+  updateRemBadge()
+  toast('ok','截止时间已设置', fmtDT(t.deadline))
+}
+
+function clearDl(){
+  const {topicId, meetingId, taskId} = dlContext
+  const tp = getTopic(topicId)
+  const m = getMeeting(tp, meetingId)
+  const t = getTask(m, taskId)
+  t.deadline = null
+  save()
+  closeModal('dlModal')
+  renderTopic(topicId, meetingId)
+  updateRemBadge()
+}
+
+// ═══════════════ TEMPLATES PAGE ═══════════════
+let editTmplId = null  // 正在编辑的模板ID
+
+function renderTemplates(){
+  const groups = {}
+  S.templates.forEach(t=>{ const g=t.group||'其他'; (groups[g]||(groups[g]=[])).push(t) })
+  let html = `<div class="sec-hd" style="margin-bottom:18px">
+    <div class="sec-title">📝 任务模板管理</div>
+    <div class="sec-action">
+      <button class="btn btn-primary btn-sm" onclick="openTmplModal()">➕ 添加类型</button>
+    </div>
+  </div>
+  <div style="font-size:12px;color:var(--g500);margin-bottom:16px">点击任务卡片即可编辑（内置任务也可修改）</div>`
+  const order = ['会前准备','会议执行','会后跟进','其他']
+  const sorted = [...new Set([...order,...Object.keys(groups)])].filter(g=>groups[g])
+  sorted.forEach(g=>{
+    html += `<div class="sec-hd" style="margin-top:18px;margin-bottom:8px">
+      <div class="sec-title">${groupIcon(g)} ${g}</div></div>`
+    groups[g].forEach(t=>{
+      html += `<div class="tmpl-card" onclick="openTmplModal('${t.id}')" style="cursor:pointer" title="点击编辑">
+        <span class="tmpl-card-icon">${t.icon||'📌'}</span>
+        <div class="tmpl-card-info">
+          <div class="tmpl-card-name">${t.name}</div>
+          <div class="tmpl-card-desc">${t.desc||'暂无说明'}</div>
+          <div style="font-size:11px;color:var(--g400);margin-top:3px">提前提醒：${fmtRemindMin(t.remindBefore ?? 30)}</div>
+        </div>
+        <div>
+          ${t.builtin?
+            `<span style="font-size:11px;color:var(--primary);font-weight:600">内置</span>`:
+            `<button class="btn btn-xs btn-ghost" onclick="event.stopPropagation();delTmpl('${t.id}')">删除</button>`}
+        </div>
+      </div>`
+    })
+  })
+  document.getElementById('content').innerHTML = html
+}
+
+function openTmplModal(id){
+  editTmplId = id || null
+  document.getElementById('tmplModalTitle').textContent = id ? '编辑任务类型' : '添加任务类型'
+  if(id){
+    const t = S.templates.find(x=>x.id===id)
+    if(t){
+      document.getElementById('tm_name').value = t.name
+      document.getElementById('tm_desc').value = t.desc||''
+      document.getElementById('tm_icon').value = t.icon||'📌'
+      document.getElementById('tm_group').value = t.group||'会前准备'
+      document.getElementById('tm_remindBefore').value = String(t.remindBefore ?? 30)
+    }
+  } else {
+    document.getElementById('tm_name').value = ''
+    document.getElementById('tm_desc').value = ''
+    document.getElementById('tm_icon').value = '📌'
+    document.getElementById('tm_group').value = '会前准备'
+    document.getElementById('tm_remindBefore').value = '30'
+  }
+  showModal('tmplModal')
+}
+
+function saveTmpl(){
+  const name = document.getElementById('tm_name').value.trim()
+  if(!name){ alert('请填写任务名称'); return }
+  const data = {
+    name,
+    desc: document.getElementById('tm_desc').value,
+    icon: document.getElementById('tm_icon').value || '📌',
+    group: document.getElementById('tm_group').value,
+    remindBefore: parseInt(document.getElementById('tm_remindBefore').value) || 30,
+  }
+  if(editTmplId){
+    // 更新已有模板（含内置）
+    const t = S.templates.find(x=>x.id===editTmplId)
+    if(t){ Object.assign(t, data) }
+  } else {
+    S.templates.push({ id:uid(), ...data, builtin:false })
+  }
+  save()
+  closeModal('tmplModal')
+  renderTemplates()
+  toast('ok', editTmplId?'模板已更新':'模板已添加', name)
+}
+
+function delTmpl(id){
+  if(!confirm('确认删除此任务模板？')) return
+  S.templates = S.templates.filter(t=>t.id!==id)
+  save()
+  renderTemplates()
+  toast('warn','模板已删除','')
+}
+
+// ═══════════════ REMINDERS PAGE ═══════════════
+function renderReminders(){
+  const all = []
+  S.topics.forEach(tp=>{
+    tp.meetings.forEach(m=>{
+      m.tasks.filter(t=>!t.done&&t.deadline).forEach(t=>{
+        all.push({...t, topicId:tp.id, meetingId:m.id, topicName:tp.name,
+          meetingName:m.name||fmtDate(m.date), color:tp.color||'#4f46e5'})
+      })
+    })
+  })
+  all.sort((a,b)=>new Date(a.deadline)-new Date(b.deadline))
+
+  let html = `<div class="sec-hd" style="margin-bottom:18px">
+    <div class="sec-title">🔔 全部待办提醒</div>
+    <div class="sec-cnt">${all.length} 项</div>
+  </div>`
+
+  if(!all.length){
+    html+=`<div class="empty"><div class="empty-icon">🎉</div>
+      <div class="empty-title">暂无待办提醒</div>
+      <div class="empty-desc">所有任务已完成或未设置截止时间</div></div>`
+  } else {
+    const colors={overdue:'#ef4444',soon:'#f59e0b',normal:'#10b981'}
+    const bg={overdue:'#fee2e2',soon:'#fffbeb',normal:'#ecfdf5'}
+    const labels={overdue:'已逾期',soon:'今日截止',normal:'进行中'}
+    html += all.map(t=>{
+      const ds = dlStatus(t)||'normal'
+      return `<div class="reminder-card" onclick="nav('topic','${t.topicId}','${t.meetingId}')">
+        <div class="rc-icon" style="background:${bg[ds]}">⏰</div>
+        <div class="rc-content">
+          <div class="rc-title">${t.name}</div>
+          <div class="rc-sub" style="color:${t.color}">📅 ${t.topicName} · ${t.meetingName}</div>
+          <div class="rc-time">截止：${fmtDT(t.deadline)}</div>
+        </div>
+        <span class="rc-badge" style="background:${bg[ds]};color:${colors[ds]}">${labels[ds]}</span>
+      </div>`
+    }).join('')
+  }
+  document.getElementById('content').innerHTML = html
+}
+
+function updateRemBadge(){
+  let n = 0
+  S.topics.forEach(tp=>tp.meetings.forEach(m=>m.tasks.forEach(t=>{
+    if(!t.done&&t.deadline){
+      const diff = new Date(t.deadline)-now()
+      if(diff<24*3600000) n++
+    }
+  })))
+  const el = document.getElementById('remBadge')
+  el.textContent = n
+  el.style.display = n>0?'':'none'
+}
+
+// ═══════════════ REMINDER CHECKER ═══════════════
+function checkReminders(){
+  S.topics.forEach(tp=>tp.meetings.forEach(m=>m.tasks.forEach(t=>{
+    if(t.done||!t.deadline) return
+    const remindBefore = (t.remindBefore ?? 30) * 60000  // 分钟转毫秒，默认30分钟
+    const diff = new Date(t.deadline)-now()
+    // 提前提醒（仅当设置了提前提醒时间且>0）
+    if(remindBefore > 0 && !t._notified && diff > 0 && diff <= remindBefore){
+      t._notified=true
+      const mins = Math.round(diff/60000)
+      const msg = `${tp.name}·${m.name||fmtDate(m.date)}：${t.name}`
+      toast('warn',`⏰ ${mins}分钟后截止`,msg)
+      if(window.electronAPI) window.electronAPI.notify({title:'⏰ 任务即将截止',body:msg})
+    // 逾期提醒
+    } else if(diff<=0&&diff>-2*60000&&!t._overdueNotified){
+      t._overdueNotified=true
+      const msg = `${tp.name}·${m.name||fmtDate(m.date)}：${t.name}`
+      toast('err','🚨 任务已逾期',msg)
+      if(window.electronAPI) window.electronAPI.notify({title:'🚨 任务已逾期',body:msg,urgency:'critical'})
+    }
+  })))
+  updateRemBadge()
+}
+
+// ═══════════════ COLOR PICKER ═══════════════
+function pickColor(prefix, el){
+  selectedColor = el.dataset.c
+  document.querySelectorAll(`#${prefix}_colors .color-opt`).forEach(e=>e.classList.remove('sel'))
+  el.classList.add('sel')
+}
+
+// ═══════════════ MODAL ═══════════════
+function showModal(id){ document.getElementById(id).classList.add('show') }
+function closeModal(id){ document.getElementById(id).classList.remove('show') }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape')
+  document.querySelectorAll('.modal-ov.show').forEach(el=>el.classList.remove('show'))
+})
+document.querySelectorAll('.modal-ov').forEach(el=>
+  el.addEventListener('click',e=>{ if(e.target===el) el.classList.remove('show') }))
+
+// ═══════════════ TOAST ═══════════════
+function toast(type, title, msg, dur=3500){
+  const box = document.getElementById('toastBox')
+  const id = uid()
+  const icons={ok:'✅',warn:'⚠️',err:'❌',info:'ℹ️'}
+  const el = document.createElement('div')
+  el.className=`toast ${type}`; el.id='t_'+id
+  el.innerHTML=`<span class="toast-icon">${icons[type]||'ℹ️'}</span>
+    <div class="toast-body"><div class="toast-title">${title}</div><div class="toast-msg">${msg}</div></div>
+    <button class="toast-close" onclick="rmToast('${id}')">✕</button>`
+  box.appendChild(el)
+  setTimeout(()=>rmToast(id), dur)
+}
+function rmToast(id){
+  const el = document.getElementById('t_'+id)
+  if(el){el.style.opacity='0';el.style.transform='translateX(100%)';el.style.transition='.3s';setTimeout(()=>el.remove(),300)}
+}
+
+// ═══════════════ DATA PATH ═══════════════
+async function showDataPath(){
+  if(window.electronAPI){
+    const p = await window.electronAPI.getDataPath()
+    if(confirm(`数据文件路径：\n${p}\n\n点击确定在文件管理器中打开`)){
+      window.electronAPI.showDataFile()
+    }
+  } else {
+    alert('数据保存在浏览器 localStorage（mmgr_v3）')
+  }
+}
+
+// ═══════════════ ELECTRON IPC HOOKS ═══════════════
+if(window.electronAPI){
+  window.electronAPI.onNav(view=>nav(view))
+  window.electronAPI.onCheckReminders(()=>checkReminders())
+}
+
+// ═══════════════ BOOT ═══════════════
+;(async ()=>{
+  await load()
+  nav('dashboard')
+  setInterval(checkReminders, 60000)
+  checkReminders()
+})()
+</script>
+</body>
+</html>
